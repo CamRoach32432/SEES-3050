@@ -1,0 +1,37 @@
+mystr = input('hi')
+if 'h' in mystr.lower():
+    print('hello')
+else:
+    print('What')
+
+mylist = [1,2,3,4,5,6,7,8,9,10]
+mylist.sort()
+print(mylist[-2])
+
+mylist = [1,2,3,4,5,6,7,8,9,10,10]
+duplicates = False
+for value in mylist:
+    if mylist.count(value) > 1:
+        duplicated = True
+if duplicates:
+    print("The list provided contains duplicate values")
+else:
+    print("The list does not contain duplicate values")
+
+depths = {'Creek': 1.2, 'River': 3.5, 'Pond': 0.8, 'Lake': 2.6}
+site_name = input('Creek')
+
+if site_name in depths:
+    print('The water depth at', site_name, 'is', depths[site_name], 'meters')
+else:
+    print('The site was not found.')
+
+sites = [['Creek', 1.2], ['River', 3.5], ['Pond', 0.8], ['Lake', 2.6]]
+found = False
+for site in sites:
+    if site[1] > 2:
+        print(site[0])
+        found = True
+if not found:
+    print("No sites have water depths greater than 2 meters")
+    
