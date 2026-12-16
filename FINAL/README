@@ -1,0 +1,182 @@
+=====================================================================
+SEA LEVEL RISE EXPOSURE IN THE JACKSONVILLE / DUVAL COUNTY AREA, FLORIDA
+SEES 3050 Geospatial Programming - Final Project - Fall 2026
+=====================================================================
+Authors: Henry Bauer, Brennan Jacobs, Cameron Roach
+GitHub repository: [https://github.com/CamRoach32432/SEES-3050]
+
+
+1. WHAT THIS PROJECT DOES
+---------------------------------------------------------------------
+Using 1-meter lidar-derived elevation data, the code measures how much
+land lies at or below the water level under four NOAA sea level rise
+scenarios (Intermediate-Low and Intermediate-High, for 2050 and 2100),
+plus a present-day baseline.
+
+  water level (m, NAVD88) = present-day MHHW at Mayport + sea level rise
+
+A DEM cell is "exposed" if its elevation is at or below the water
+level. This is a simple "bathtub" model: it ignores drainage, flood
+defenses, storms, and whether low areas connect to the water. The
+results describe elevation-based exposure, not predicted flooding.
+
+Study area: the area covered by the DEM tiles in and around
+Jacksonville. No county boundary is used in this version of the code.
+
+
+2. FILES IN THIS REPOSITORY
+---------------------------------------------------------------------
+3050FinalCode.py   The ArcGIS Pro notebook (all of the code)
+README.txt                 This file
+
+
+3. DATA AND WHERE TO GET IT
+---------------------------------------------------------------------
+Data are not stored in GitHub because the DEM tiles are very large.
+GISIL drive, in the student folder
+ S:\2026_Fall\SEES-3050\STUDENT\clroach\WLDEM\dem_folder
+
+(a) USGS 1-meter DEM tiles (the only spatial input)
+    Source:  USGS 3D Elevation Program, The National Map Downloader
+             https://apps.nationalmap.gov/downloader/
+    Product: 1 meter DEM
+    Project: Florida Peninsular FDEM 2018
+             (file names contain "FL_Peninsular_FDEM_2018_D19_DRRA")
+    Format:  GeoTIFF, one tile per file, named like
+             USGS_1M_17_x43y336_FL_Peninsular_FDEM_2018_D19_DRRA.tif
+    
+    Notes:   Some tiles were downloaded twice (file names ending in
+             "(1)" or " 1"); the code keeps one copy of each tile.
+             The .aux.xml files that come with the tiles can stay in
+             the folder.
+
+(b) Tidal datum
+    NOAA CO-OPS bench mark sheet, station 8720218 (Mayport, Bar Pilots
+    Dock, St. Johns River), published 12/15/2020, epoch 1983-2001:
+    https://tidesandcurrents.noaa.gov/benchmarks/8720218.html
+    MHHW = 1.511 m and NAVD88 = 0.911 m, both above MLLW, so
+    MHHW in NAVD88 = 1.511 - 0.911 = 0.600 m.
+
+(c) Sea level rise scenarios
+    Framework: Sweet, W.V., et al., 2022, Global and Regional Sea Level
+    Rise Scenarios for the United States, NOAA Technical Report NOS 01.
+    Local values: Thurman and others, 2024, USGS Fact Sheet 2024-3008
+    (Timucuan Ecological and Historic Preserve), median rise relative
+    to a 1992 base year:
+    https://pubs.usgs.gov/fs/2024/3008/fs20243008.pdf
+      Intermediate-Low  2050: 0.34 m     Intermediate-Low  2100: 0.68 m
+      Intermediate-High 2050: 0.44 m     Intermediate-High 2100: 1.59 m
+
+
+4. SOFTWARE AND LIBRARIES
+---------------------------------------------------------------------
+Software:   ArcGIS Pro [3.7.3] with the Spatial Analyst extension
+            (the code checks out the license automatically)
+Python:     the ArcGIS Pro default Python environment 
+Libraries:  arcpy (including arcpy.sa, arcpy.management, arcpy.da)
+            numpy        
+            pandas       
+            matplotlib  
+            os, re       (Python standard library)
+All libraries above come with ArcGIS Pro; nothing needs to be installed.
+
+
+5. HOW TO RUN THE CODE
+---------------------------------------------------------------------
+1. Put all DEM tile .tif files directly in one folder (the tiles'
+   folder, not subfolders).
+2. Open ArcGIS Pro and open duval_slr_exposure.ipynb as a notebook
+   (Catalog pane > Notebooks > Import Notebook, or copy the cells
+   into a new notebook).
+3. In Cell 1, edit the CONFIG settings:
+     BASE            folder where the outputs folder will be created
+     dem_folder      folder holding the DEM tiles
+     (use r"..." strings so backslashes work; the paths are currently
+      set to our S: drive student folder and must be changed to run
+      the code elsewhere)
+   All other settings can stay as they are:
+     dem_z_to_m      1.0 if DEM heights are in meters (0.3048 if feet)
+     mhhw_navd88_m   0.600 (see 3b)
+     scenarios       the four sea level rise values (see 3c)
+     comparisons     scenario pairs to compare
+     max_tiles       2 for a quick test run, None for the full run
+     plot_aggregate  20 (coarsening factor used for maps/histogram only)
+     test_window_m   2000 (size of the test square, in meters)
+4. For a first test, leave max_tiles at 2. Then set it to None.
+5. Run the cells in order: Cell 1 (settings), Cell 2 (input checks),
+   Cell 3 (data preparation), Cell 4 (exposure), Cell 5 (figures and
+   test), then Cell 6, which runs everything and saves the outputs.
+Running time and disk space: the full 1 m mosaic is very large
+
+
+6. WORKFLOW AND FUNCTIONS
+---------------------------------------------------------------------
+Cell 2 - input checks
+  find_tiles      finds one .tif per tile ID, skips duplicate downloads
+  check_tiles     checks all tiles share one coordinate system in
+                  meters and one cell size; warns if NoData is undefined
+  check_config    checks the settings (MHHW set, scenarios valid, no
+                  negative rise, comparisons use real scenarios)
+Cell 3 - data preparation
+  make_gdb        creates the output file geodatabase
+  make_mosaic     mosaics the tiles into one 32-bit float raster
+                  (this mosaic is the study area)
+  dem_summary     min, max, mean, standard deviation, rows, columns,
+                  cell size, and total cells of the mosaic
+Cell 4 - exposure
+  exposure_counts counts exposed and valid cells for one water level
+                  (cell value 1 = at or below, 0 = above)
+  run_scenarios   loops over the baseline and each scenario, builds the
+                  results table (area in km2 and percent exposed)
+  change_table    compares pairs of scenarios (km2 and percentage points)
+Cell 5 - figures and test
+  to_array        coarsens a raster for plotting
+  plot_elevation  elevation map and histogram
+  plot_exposure   one exposure map per scenario
+  test_small_window  hand check (see section 8)
+Cell 6 - runs the steps above in order and saves the outputs
+
+
+7. OUTPUTS (written to the "outputs" folder)
+---------------------------------------------------------------------
+results.gdb             dem_mosaic and one exposed_<scenario> raster
+                        per scenario (1 = exposed, 0 = not, NoData kept),
+                        plus test_window and exposed_test
+exposure_results.csv    exposed km2, valid km2, and percent per scenario
+exposure_changes.csv    change between scenario pairs
+dem_summary.csv         DEM statistics for the mosaic
+test_result.csv         result of the hand check
+fig_elevation_map.png   elevation map
+fig_elevation_hist.png  elevation histogram
+fig_exposure_maps.png   exposure maps for all scenarios
+Maps and the histogram use a 20x coarser copy of the DEM for plotting;
+all areas and percentages come from the full 1 m data.
+
+
+8. CHECKS AND TEST
+---------------------------------------------------------------------
+Checks: duplicate tiles are skipped; tiles must share a projected
+coordinate system in meters and one cell size; missing NoData values
+are reported; settings are validated before anything runs; the code
+stops with a clear error message if a check fails.
+Test: test_small_window counts exposed cells in a small square window
+two independent ways (ArcGIS raster tools and NumPy) and compares them.
+
+
+9. LIMITATIONS
+---------------------------------------------------------------------
+- Bathtub model: ignores drainage, flow, storms, flood defenses, and
+  connection to the ocean or river.
+- The DEM is bare-earth lidar from 2018 and does not show culverts,
+  seawalls, or later land changes.
+- Open water and tidal marsh can count as "exposed"; the increase over
+  the present baseline is the better measure of change.
+- One tide gauge (Mayport) is applied to the whole study area.
+- The study area is the area covered by the tiles, not the county.
+
+
+10. REUSING THE CODE FOR ANOTHER AREA
+---------------------------------------------------------------------
+Change only the CONFIG in Cell 1: point dem_folder at DEM tiles for the
+new area, set mhhw_navd88_m to the MHHW (in NAVD88) of a nearby NOAA
+tide gauge, and set scenarios to the local sea level rise values.
